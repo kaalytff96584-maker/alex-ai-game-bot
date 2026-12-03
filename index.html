@@ -2,59 +2,68 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ALEX CAR RACING</title>
-
 <style>
 *{box-sizing:border-box}
 body{
- margin:0;background:#101820;color:white;
+ margin:0;background:#101522;color:white;
  font-family:Arial;text-align:center;
- overflow:hidden;
+ overflow:hidden;touch-action:pan-y;
 }
-h1{font-size:27px;margin:12px}
+h1{font-size:25px;margin:10px}
 .info{
  display:flex;justify-content:space-around;
- font-size:19px;padding:10px;
+ padding:8px;font-size:17px;
 }
 canvas{
- width:min(100vw,400px);
- height:auto;max-height:68vh;
- background:#444;border:3px solid white;
- display:block;margin:auto;
+ display:block;width:min(100%,400px);
+ height:auto;max-height:65vh;
+ margin:auto;border:2px solid #aaa;
+ background:#333;
 }
 .controls{
- display:flex;justify-content:center;
- gap:30px;padding:15px;
+ display:flex;justify-content:space-evenly;
+ align-items:center;padding:12px;
 }
-button{
- background:#00d18a;border:0;border-radius:15px;
- padding:18px 25px;font-size:22px;
- font-weight:bold;cursor:pointer;
+.arrow{
+ width:76px;height:76px;border-radius:50%;
+ border:3px solid #61e9ff;
+ background:linear-gradient(145deg,#263c60,#10192d);
+ color:#fff;font-size:37px;
+ box-shadow:0 0 14px #00bfff;
+ display:flex;align-items:center;
+ justify-content:center;padding:0;
+ touch-action:manipulation;
 }
+.arrow:active{transform:scale(.9);background:#087ca5}
 .overlay{
  position:fixed;inset:0;background:#000c;
  display:flex;align-items:center;justify-content:center;
  z-index:5;
 }
 .panel{
- background:#17212b;padding:25px;
- border-radius:20px;width:85%;max-width:340px;
+ width:85%;max-width:340px;
+ padding:25px;background:#17243b;
+ border:2px solid #36d9ff;border-radius:22px;
 }
-.panel button{margin:8px}
+.mainbtn{
+ background:#00d89a;color:#071a17;
+ padding:15px 28px;border:0;
+ border-radius:12px;font-size:19px;
+ font-weight:bold;margin:7px;
+}
 .hidden{display:none}
 </style>
 </head>
-
 <body>
 
 <h1>🏁 ALEX CAR RACING</h1>
 
 <div class="info">
- <span>Score: <b id="score">0</b></span>
- <span>Best: <b id="best">0</b></span>
+ <span>🏆 Score: <b id="score">0</b></span>
+ <span>⭐ Best: <b id="best">0</b></span>
 </div>
-
 <div class="info">
  <span>🪙 Coins: <b id="coins">0</b></span>
  <span>🏦 Bank: <b id="bank">0</b></span>
@@ -63,121 +72,128 @@ button{
 <canvas id="game" width="400" height="600"></canvas>
 
 <div class="controls">
- <button id="left">⬅ LEFT</button>
- <button id="right">RIGHT ➡</button>
+ <button class="arrow" id="left" aria-label="Left">⬅</button>
+ <button class="arrow" id="right" aria-label="Right">➡</button>
 </div>
 
 <div class="overlay" id="startScreen">
  <div class="panel">
   <h1>🏎️ ALEX RACING</h1>
-  <p>Collect Coins and avoid cars!</p>
-  <button id="start">START GAME</button>
+  <p>Collect gold coins and avoid traffic!</p>
+  <p>🚦 Start slow, race faster!</p>
+  <button class="mainbtn" id="start">START GAME</button>
  </div>
 </div>
 
 <div class="overlay hidden" id="gameOver">
  <div class="panel">
-  <h1>GAME OVER!</h1>
+  <h1>💥 GAME OVER</h1>
   <p>Score: <b id="finalScore">0</b></p>
-  <p>🪙 Coins Collected: <b id="finalCoins">0</b></p>
-  <button id="claim">CLAIM COINS 🪙</button>
+  <p>🪙 Collected: <b id="finalCoins">0</b></p>
+  <button class="mainbtn" id="claim">CLAIM COINS</button>
   <p id="claimMessage"></p>
-  <button id="restart">PLAY AGAIN</button>
+  <button class="mainbtn" id="restart">PLAY AGAIN</button>
  </div>
 </div>
 
 <script>
 const canvas=document.getElementById("game");
 const ctx=canvas.getContext("2d");
+const $=id=>document.getElementById(id);
 
 const lanes=[80,200,320];
 let player={lane:1,y:490};
-let enemies=[];
-let coinItems=[];
-
-let score=0;
-let collected=0;
-let bank=Number(localStorage.getItem("alexBank")||0);
+let enemies=[],coinItems=[];
+let score=0,collected=0;
 let best=Number(localStorage.getItem("alexBest")||0);
+let bank=Number(localStorage.getItem("alexBank")||0);
 
-let speed=3;
-let elapsed=0;
-let playing=false;
-let claimed=false;
-let enemyTimer=0;
-let coinTimer=0;
-let lastTime=0;
+let playing=false,claimed=false;
+let elapsed=0,speed=1.8;
+let enemyTimer=0,coinTimer=0,lastTime=0;
+let roadOffset=0;
 
-const $=id=>document.getElementById(id);
-
-function updateUI(){
+function ui(){
  $("score").textContent=score;
  $("coins").textContent=collected;
  $("bank").textContent=bank;
  $("best").textContent=best;
 }
 
-function car(x,y,color){
+function drawCar(x,y,color){
  ctx.fillStyle="#111";
- ctx.fillRect(x-28,y+18,8,30);
- ctx.fillRect(x+20,y+18,8,30);
+ ctx.fillRect(x-28,y+15,9,27);
+ ctx.fillRect(x+19,y+15,9,27);
+ ctx.fillRect(x-28,y+58,9,23);
+ ctx.fillRect(x+19,y+58,9,23);
+
  ctx.fillStyle=color;
  ctx.fillRect(x-25,y,50,85);
- ctx.fillStyle="#aeeaff";
- ctx.fillRect(x-18,y+10,36,25);
- ctx.fillStyle="#111";
- ctx.fillRect(x-18,y+52,36,22);
- ctx.fillStyle="white";
- ctx.fillRect(x-19,y+4,12,5);
- ctx.fillRect(x+7,y+4,12,5);
+ ctx.fillStyle="#a9eaff";
+ ctx.fillRect(x-18,y+10,36,24);
+ ctx.fillStyle="#17202a";
+ ctx.fillRect(x-17,y+51,34,23);
+ ctx.fillStyle="#fff";
+ ctx.fillRect(x-19,y+3,12,5);
+ ctx.fillRect(x+7,y+3,12,5);
 }
 
 function drawRoad(){
- ctx.fillStyle="#444";
+ ctx.fillStyle="#277a37";
+ ctx.fillRect(0,0,400,600);
+ ctx.fillStyle="#414141";
  ctx.fillRect(50,0,300,600);
 
- ctx.fillStyle="#fff";
+ ctx.fillStyle="white";
  ctx.fillRect(48,0,4,600);
  ctx.fillRect(348,0,4,600);
 
- ctx.fillStyle="#247d3b";
- ctx.fillRect(0,0,48,600);
- ctx.fillRect(352,0,48,600);
-
- ctx.fillStyle="#ffdf35";
- for(let y=-50+(elapsed*speed*1.5)%100;y<600;y+=100){
-  ctx.fillRect(148,y,6,50);
-  ctx.fillRect(248,y,6,50);
+ ctx.fillStyle="#f9db45";
+ for(let y=-100+roadOffset;y<700;y+=100){
+  ctx.fillRect(148,y,6,48);
+  ctx.fillRect(248,y,6,48);
  }
+
+ ctx.fillStyle="white";
+ ctx.font="bold 15px Arial";
+ ctx.fillText("SPEED "+speed.toFixed(1),12,25);
 }
 
 function drawCoins(){
  coinItems.forEach(c=>{
   ctx.beginPath();
-  ctx.arc(c.x,c.y,12,0,Math.PI*2);
-  ctx.fillStyle="#ffcc00";
+  ctx.arc(c.x,c.y,13,0,Math.PI*2);
+  ctx.fillStyle="#ffc400";
   ctx.fill();
-  ctx.strokeStyle="#fff2a0";
+  ctx.strokeStyle="#fff3a0";
   ctx.lineWidth=3;
   ctx.stroke();
-  ctx.fillStyle="#8b5700";
-  ctx.font="bold 14px Arial";
-  ctx.fillText("$",c.x-4,c.y+5);
+  ctx.fillStyle="#8a5700";
+  ctx.font="bold 15px Arial";
+  ctx.fillText("$",c.x-5,c.y+5);
  });
 }
 
+function draw(){
+ ctx.clearRect(0,0,400,600);
+ drawRoad();
+ enemies.forEach(e=>drawCar(lanes[e.lane],e.y,"#f33"));
+ drawCoins();
+ drawCar(lanes[player.lane],player.y,"#00bfff");
+}
+
 function spawnEnemy(){
- let lane=Math.floor(Math.random()*3);
- enemies.push({lane:lane,y:-100});
+ const lane=Math.floor(Math.random()*3);
+ enemies.push({lane,y:-100});
 }
 
 function spawnCoin(){
- let lane=Math.floor(Math.random()*3);
- coinItems.push({lane:lane,x:lanes[lane],y:-20});
+ const lane=Math.floor(Math.random()*3);
+ coinItems.push({lane,x:lanes[lane],y:-20});
 }
 
-function hit(a,b){
- return Math.abs(a.x-b.x)<40 &&
+function collision(a,b){
+ return Math.abs(a.x-b.x)<39 &&
         Math.abs(a.y-b.y)<65;
 }
 
@@ -191,18 +207,22 @@ function gameOver(){
 function update(dt){
  if(!playing)return;
 
- elapsed+=dt;
- speed=Math.min(10,3+elapsed*0.07);
+ elapsed+=dt/1000;
+
+ // Speed increases smoothly and gradually
+ speed=Math.min(5.5,1.8+elapsed*0.055);
+
+ roadOffset=(roadOffset+speed*dt/16)%100;
 
  enemyTimer+=dt;
  coinTimer+=dt;
 
- if(enemyTimer>Math.max(420,1200-elapsed*5)){
+ if(enemyTimer>Math.max(850,1650-elapsed*12)){
   spawnEnemy();
   enemyTimer=0;
  }
 
- if(coinTimer>850){
+ if(coinTimer>1050){
   spawnCoin();
   coinTimer=0;
  }
@@ -211,79 +231,63 @@ function update(dt){
  coinItems.forEach(c=>c.y+=speed*dt/16);
 
  enemies=enemies.filter(e=>e.y<680);
- coinItems=coinItems.filter(c=>c.y<650);
-
- let px=lanes[player.lane];
- let py=player.y;
 
  for(let e of enemies){
-  if(hit({x:px,y:py+40},{x:lanes[e.lane],y:e.y+40})){
+  if(collision(
+   {x:lanes[player.lane],y:player.y+40},
+   {x:lanes[e.lane],y:e.y+40}
+  )){
    gameOver();
    return;
   }
  }
 
  coinItems=coinItems.filter(c=>{
-  if(Math.abs(px-c.x)<35 && Math.abs(py+40-c.y)<50){
+  if(c.lane===player.lane &&
+     Math.abs(c.y-(player.y+40))<55){
    collected++;
    return false;
   }
-  return true;
+  return c.y<650;
  });
 
- score++;
+ score+=dt/100;
+ score=Math.floor(score);
  if(score>best){
   best=score;
   localStorage.setItem("alexBest",best);
  }
- updateUI();
-}
-
-function draw(){
- ctx.clearRect(0,0,400,600);
- drawRoad();
-
- enemies.forEach(e=>car(lanes[e.lane],e.y,"#ff3030"));
- drawCoins();
- car(lanes[player.lane],player.y,"#00bfff");
-
- ctx.fillStyle="white";
- ctx.font="bold 16px Arial";
- ctx.fillText("SPEED: "+speed.toFixed(1),12,25);
+ ui();
 }
 
 function loop(time){
- let dt=Math.min(time-lastTime,40)||16;
+ const dt=Math.min(time-lastTime,40)||16;
  lastTime=time;
- update(dt);
+ if(playing)update(dt);
  draw();
  requestAnimationFrame(loop);
 }
 
 function startGame(){
- score=0;
- collected=0;
- elapsed=0;
- speed=3;
+ score=0;collected=0;
+ elapsed=0;speed=1.8;
  player.lane=1;
- enemies=[];
- coinItems=[];
- enemyTimer=0;
- coinTimer=0;
+ enemies=[];coinItems=[];
+ enemyTimer=0;coinTimer=0;
  claimed=false;
  $("claim").disabled=false;
- $("claim").textContent="CLAIM COINS 🪙";
+ $("claim").textContent="CLAIM COINS";
  $("claimMessage").textContent="";
- $("gameOver").classList.add("hidden");
  $("startScreen").classList.add("hidden");
+ $("gameOver").classList.add("hidden");
  playing=true;
- updateUI();
+ lastTime=performance.now();
+ ui();
 }
 
 function moveLeft(){
  if(playing)player.lane=Math.max(0,player.lane-1);
 }
-
 function moveRight(){
  if(playing)player.lane=Math.min(2,player.lane+1);
 }
@@ -300,8 +304,8 @@ $("claim").addEventListener("click",()=>{
  claimed=true;
  $("claim").disabled=true;
  $("claim").textContent="CLAIMED ✓";
- $("claimMessage").textContent="Coins added to your bank!";
- updateUI();
+ $("claimMessage").textContent="🪙 Coins added to your bank!";
+ ui();
 });
 
 document.addEventListener("keydown",e=>{
@@ -309,9 +313,9 @@ document.addEventListener("keydown",e=>{
  if(e.key==="ArrowRight")moveRight();
 });
 
-updateUI();
+ui();
+draw();
 requestAnimationFrame(loop);
 </script>
-
 </body>
 </html>
