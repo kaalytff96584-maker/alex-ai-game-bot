@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -6,214 +5,211 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Alex Racing Game</title>
 <style>
-* { box-sizing: border-box; }
-body {
-  margin: 0;
-  background: #101827;
-  color: white;
-  font-family: Arial, sans-serif;
-  text-align: center;
+*{box-sizing:border-box}
+body{
+ margin:0;background:#101820;color:white;
+ font-family:Arial;text-align:center;
+ overflow:hidden;
 }
-h2 { margin: 12px; color: #00e5ff; }
-#score { font-size: 22px; margin: 8px; }
-canvas {
-  display: block;
-  width: min(94vw, 360px);
-  height: auto;
-  margin: auto;
-  border: 3px solid white;
-  border-radius: 12px;
-  background: #333;
+h2{margin:12px}
+.info{
+ display:flex;justify-content:space-around;
+ font-size:20px;padding:10px;
 }
-.controls {
-  display: flex;
-  justify-content: center;
-  gap: 35px;
-  margin: 15px;
+canvas{
+ display:block;width:min(100%,400px);
+ height:auto;max-height:68vh;
+ margin:auto;background:#333;
+ border:3px solid white;
 }
-button {
-  border: 0;
-  border-radius: 12px;
-  padding: 15px 28px;
-  font-size: 22px;
-  font-weight: bold;
-  background: #00d9ff;
-  color: #101827;
+.controls{
+ display:flex;justify-content:center;
+ gap:35px;margin:14px;
 }
-#start {
-  font-size: 18px;
-  background: #00e676;
+button{
+ background:#00d084;color:#111;
+ border:0;border-radius:14px;
+ padding:15px 28px;font-size:20px;
+ font-weight:bold;touch-action:manipulation;
+}
+#start{
+ position:fixed;top:45%;left:50%;
+ transform:translate(-50%,-50%);
+ background:#14212fee;border:2px solid white;
+ border-radius:20px;padding:25px;
+ width:85%;max-width:340px;
 }
 </style>
 </head>
 <body>
 
-<h2>🏎️ ALEX RACING</h2>
-<div id="score">Score: 0</div>
+<h2>🏁 ALEX CAR RACING</h2>
 
-<canvas id="game" width="360" height="600"></canvas>
+<div class="info">
+ <span>Score: <b id="score">0</b></span>
+ <span>Best: <b id="best">0</b></span>
+</div>
 
-<button id="start">START GAME</button>
+<canvas id="game" width="400" height="600"></canvas>
 
 <div class="controls">
-  <button id="left">⬅️</button>
-  <button id="right">➡️</button>
+ <button id="left">⬅ LEFT</button>
+ <button id="right">RIGHT ➡</button>
+</div>
+
+<div id="start">
+ <h2>🏎️ ALEX RACING</h2>
+ <p>Ready to Race?</p>
+ <button id="startBtn">START GAME</button>
 </div>
 
 <script>
-const canvas = document.getElementById("game");
-const ctx = canvas.getContext("2d");
-const scoreText = document.getElementById("score");
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+const scoreEl=document.getElementById("score");
+const bestEl=document.getElementById("best");
+const panel=document.getElementById("start");
 
-const lanes = [95, 180, 265];
+let car={x:175,y:490,w:50,h:85};
+let enemies=[];
+let score=0,speed=4,frame=0;
+let playing=false;
+let best=Number(localStorage.getItem("alexBest")||0);
 
-let player = { lane: 1, y: 490 };
-let enemies = [];
-let score = 0;
-let running = false;
-let gameOver = false;
-let roadLine = 0;
-let spawnTimer = 0;
-let lastTime = 0;
+bestEl.textContent=best;
 
-function car(x, y, color) {
-  ctx.fillStyle = color;
-  ctx.fillRect(x - 19, y, 38, 65);
+function drawCar(x,y,color){
+ ctx.fillStyle="#111";
+ ctx.fillRect(x-5,y+15,9,20);
+ ctx.fillRect(x+46,y+15,9,20);
+ ctx.fillRect(x-5,y+60,9,20);
+ ctx.fillRect(x+46,y+60,9,20);
 
-  ctx.fillStyle = "#111";
-  ctx.fillRect(x - 23, y + 10, 7, 15);
-  ctx.fillRect(x + 16, y + 10, 7, 15);
-  ctx.fillRect(x - 23, y + 42, 7, 15);
-  ctx.fillRect(x + 16, y + 42, 7, 15);
+ ctx.fillStyle=color;
+ ctx.fillRect(x,y,50,85);
 
-  ctx.fillStyle = "#b9f3ff";
-  ctx.fillRect(x - 13, y + 9, 26, 13);
-  ctx.fillRect(x - 13, y + 43, 26, 12);
+ ctx.fillStyle="#b8edff";
+ ctx.fillRect(x+8,y+12,34,22);
+
+ ctx.fillStyle="#222";
+ ctx.fillRect(x+8,y+53,34,20);
+
+ ctx.fillStyle="white";
+ ctx.fillRect(x+5,y+3,10,5);
+ ctx.fillRect(x+35,y+3,10,5);
 }
 
-function drawRoad() {
-  ctx.fillStyle = "#267a32";
-  ctx.fillRect(0, 0, 360, 600);
+function drawRoad(){
+ ctx.fillStyle="#247b35";
+ ctx.fillRect(0,0,400,600);
 
-  ctx.fillStyle = "#424242";
-  ctx.fillRect(48, 0, 264, 600);
+ ctx.fillStyle="#444";
+ ctx.fillRect(45,0,310,600);
 
-  ctx.strokeStyle = "white";
-  ctx.lineWidth = 4;
-  ctx.setLineDash([28, 25]);
+ ctx.fillStyle="white";
+ ctx.fillRect(45,0,6,600);
+ ctx.fillRect(349,0,6,600);
 
-  ctx.lineDashOffset = -roadLine;
-
-  ctx.beginPath();
-  ctx.moveTo(136, 0);
-  ctx.lineTo(136, 600);
-  ctx.moveTo(224, 0);
-  ctx.lineTo(224, 600);
-  ctx.stroke();
-  ctx.setLineDash([]);
+ ctx.fillStyle="#f8dc42";
+ for(let y=-100;y<700;y+=100){
+  let pos=(y+frame*speed)%700;
+  ctx.fillRect(145,pos,7,50);
+  ctx.fillRect(248,pos,7,50);
+ }
 }
 
-function draw() {
-  drawRoad();
+function draw(){
+ drawRoad();
+ enemies.forEach(e=>drawCar(e.x,e.y,"#ff3030"));
+ drawCar(car.x,car.y,"#00bfff");
+}
 
-  car(lanes[player.lane], player.y, "#00c8ff");
+function update(){
+ if(!playing)return;
 
-  enemies.forEach(e => {
-    car(lanes[e.lane], e.y, "#ff3030");
-  });
+ frame++;
 
-  if (!running && !gameOver) {
-    ctx.fillStyle = "white";
-    ctx.font = "bold 24px Arial";
-    ctx.textAlign = "center";
-    ctx.fillText("ALEX RACING", 180, 260);
-    ctx.font = "17px Arial";
-    ctx.fillText("Press START to play", 180, 300);
+ if(frame%65===0){
+  let lanes=[65,175,280];
+  let lane=lanes[Math.floor(Math.random()*3)];
+  enemies.push({x:lane,y:-100});
+ }
+
+ enemies.forEach(e=>e.y+=speed);
+ enemies=enemies.filter(e=>e.y<650);
+
+ for(let e of enemies){
+  if(car.x<e.x+50 && car.x+50>e.x &&
+     car.y<e.y+85 && car.y+85>e.y){
+   endGame();
+   return;
   }
+ }
 
-  if (gameOver) {
-    ctx.fillStyle = "rgba(0,0,0,0.7)";
-    ctx.fillRect(48, 210, 264, 150);
-    ctx.fillStyle = "white";
-    ctx.textAlign = "center";
-    ctx.font = "bold 30px Arial";
-    ctx.fillText("GAME OVER", 180, 265);
-    ctx.font = "20px Arial";
-    ctx.fillText("Score: " + score, 180, 305);
-  }
+ if(frame%10===0)score++;
+
+ speed=4+Math.min(score/150,7);
+ scoreEl.textContent=score;
+
+ draw();
+ requestAnimationFrame(update);
 }
 
-function resetGame() {
-  player.lane = 1;
-  enemies = [];
-  score = 0;
-  spawnTimer = 0;
-  roadLine = 0;
-  gameOver = false;
-  running = true;
-  lastTime = 0;
-  scoreText.textContent = "Score: 0";
-  requestAnimationFrame(loop);
+function startGame(){
+ car.x=175;
+ enemies=[];
+ score=0;
+ speed=4;
+ frame=0;
+ playing=true;
+
+ scoreEl.textContent=0;
+ panel.style.display="none";
+
+ draw();
+ requestAnimationFrame(update);
 }
 
-function moveLeft() {
-  if (running) player.lane = Math.max(0, player.lane - 1);
+function endGame(){
+ playing=false;
+
+ if(score>best){
+  best=score;
+  localStorage.setItem("alexBest",best);
+  bestEl.textContent=best;
+ }
+
+ panel.innerHTML=`
+ <h2>💥 GAME OVER</h2>
+ <p>Your Score: ${score}</p>
+ <button id="restartBtn">PLAY AGAIN</button>
+ `;
+ panel.style.display="block";
+
+ document.getElementById("restartBtn")
+ .addEventListener("click",startGame);
 }
 
-function moveRight() {
-  if (running) player.lane = Math.min(2, player.lane + 1);
-}
-
-document.getElementById("left").onclick = moveLeft;
-document.getElementById("right").onclick = moveRight;
-document.getElementById("start").onclick = resetGame;
-
-document.addEventListener("keydown", e => {
-  if (e.key === "ArrowLeft") moveLeft();
-  if (e.key === "ArrowRight") moveRight();
-});
-
-function loop(time) {
-  if (!running) return;
-
-  let dt = lastTime ? Math.min((time - lastTime) / 16.67, 2) : 1;
-  lastTime = time;
-
-  roadLine = (roadLine + 5 * dt) % 53;
-  spawnTimer += dt;
-
-  if (spawnTimer > 65) {
-    enemies.push({
-      lane: Math.floor(Math.random() * 3),
-      y: -70
-    });
-    spawnTimer = 0;
-  }
-
-  enemies.forEach(e => e.y += 5 * dt);
-
-  enemies = enemies.filter(e => {
-    if (e.y > 610) {
-      score++;
-      return false;
-    }
-    return true;
-  });
-
-  for (const e of enemies) {
-    if (e.lane === player.lane &&
-        e.y + 55 > player.y &&
-        e.y < player.y + 60) {
-      running = false;
-      gameOver = true;
-    }
-  }
-
-  scoreText.textContent = "Score: " + score;
+function move(direction){
+ if(playing){
+  car.x=Math.max(55,Math.min(295,car.x+direction*55));
   draw();
-
-  if (running) requestAnimationFrame(loop);
+ }
 }
+
+document.getElementById("left")
+ .addEventListener("click",()=>move(-1));
+
+document.getElementById("right")
+ .addEventListener("click",()=>move(1));
+
+document.getElementById("startBtn")
+ .addEventListener("click",startGame);
+
+document.addEventListener("keydown",e=>{
+ if(e.key==="ArrowLeft")move(-1);
+ if(e.key==="ArrowRight")move(1);
+});
 
 draw();
 </script>
