@@ -1,0 +1,221 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Alex Racing Game</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: #101827;
+  color: white;
+  font-family: Arial, sans-serif;
+  text-align: center;
+}
+h2 { margin: 12px; color: #00e5ff; }
+#score { font-size: 22px; margin: 8px; }
+canvas {
+  display: block;
+  width: min(94vw, 360px);
+  height: auto;
+  margin: auto;
+  border: 3px solid white;
+  border-radius: 12px;
+  background: #333;
+}
+.controls {
+  display: flex;
+  justify-content: center;
+  gap: 35px;
+  margin: 15px;
+}
+button {
+  border: 0;
+  border-radius: 12px;
+  padding: 15px 28px;
+  font-size: 22px;
+  font-weight: bold;
+  background: #00d9ff;
+  color: #101827;
+}
+#start {
+  font-size: 18px;
+  background: #00e676;
+}
+</style>
+</head>
+<body>
+
+<h2>🏎️ ALEX RACING</h2>
+<div id="score">Score: 0</div>
+
+<canvas id="game" width="360" height="600"></canvas>
+
+<button id="start">START GAME</button>
+
+<div class="controls">
+  <button id="left">⬅️</button>
+  <button id="right">➡️</button>
+</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const scoreText = document.getElementById("score");
+
+const lanes = [95, 180, 265];
+
+let player = { lane: 1, y: 490 };
+let enemies = [];
+let score = 0;
+let running = false;
+let gameOver = false;
+let roadLine = 0;
+let spawnTimer = 0;
+let lastTime = 0;
+
+function car(x, y, color) {
+  ctx.fillStyle = color;
+  ctx.fillRect(x - 19, y, 38, 65);
+
+  ctx.fillStyle = "#111";
+  ctx.fillRect(x - 23, y + 10, 7, 15);
+  ctx.fillRect(x + 16, y + 10, 7, 15);
+  ctx.fillRect(x - 23, y + 42, 7, 15);
+  ctx.fillRect(x + 16, y + 42, 7, 15);
+
+  ctx.fillStyle = "#b9f3ff";
+  ctx.fillRect(x - 13, y + 9, 26, 13);
+  ctx.fillRect(x - 13, y + 43, 26, 12);
+}
+
+function drawRoad() {
+  ctx.fillStyle = "#267a32";
+  ctx.fillRect(0, 0, 360, 600);
+
+  ctx.fillStyle = "#424242";
+  ctx.fillRect(48, 0, 264, 600);
+
+  ctx.strokeStyle = "white";
+  ctx.lineWidth = 4;
+  ctx.setLineDash([28, 25]);
+
+  ctx.lineDashOffset = -roadLine;
+
+  ctx.beginPath();
+  ctx.moveTo(136, 0);
+  ctx.lineTo(136, 600);
+  ctx.moveTo(224, 0);
+  ctx.lineTo(224, 600);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function draw() {
+  drawRoad();
+
+  car(lanes[player.lane], player.y, "#00c8ff");
+
+  enemies.forEach(e => {
+    car(lanes[e.lane], e.y, "#ff3030");
+  });
+
+  if (!running && !gameOver) {
+    ctx.fillStyle = "white";
+    ctx.font = "bold 24px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText("ALEX RACING", 180, 260);
+    ctx.font = "17px Arial";
+    ctx.fillText("Press START to play", 180, 300);
+  }
+
+  if (gameOver) {
+    ctx.fillStyle = "rgba(0,0,0,0.7)";
+    ctx.fillRect(48, 210, 264, 150);
+    ctx.fillStyle = "white";
+    ctx.textAlign = "center";
+    ctx.font = "bold 30px Arial";
+    ctx.fillText("GAME OVER", 180, 265);
+    ctx.font = "20px Arial";
+    ctx.fillText("Score: " + score, 180, 305);
+  }
+}
+
+function resetGame() {
+  player.lane = 1;
+  enemies = [];
+  score = 0;
+  spawnTimer = 0;
+  roadLine = 0;
+  gameOver = false;
+  running = true;
+  lastTime = 0;
+  scoreText.textContent = "Score: 0";
+  requestAnimationFrame(loop);
+}
+
+function moveLeft() {
+  if (running) player.lane = Math.max(0, player.lane - 1);
+}
+
+function moveRight() {
+  if (running) player.lane = Math.min(2, player.lane + 1);
+}
+
+document.getElementById("left").onclick = moveLeft;
+document.getElementById("right").onclick = moveRight;
+document.getElementById("start").onclick = resetGame;
+
+document.addEventListener("keydown", e => {
+  if (e.key === "ArrowLeft") moveLeft();
+  if (e.key === "ArrowRight") moveRight();
+});
+
+function loop(time) {
+  if (!running) return;
+
+  let dt = lastTime ? Math.min((time - lastTime) / 16.67, 2) : 1;
+  lastTime = time;
+
+  roadLine = (roadLine + 5 * dt) % 53;
+  spawnTimer += dt;
+
+  if (spawnTimer > 65) {
+    enemies.push({
+      lane: Math.floor(Math.random() * 3),
+      y: -70
+    });
+    spawnTimer = 0;
+  }
+
+  enemies.forEach(e => e.y += 5 * dt);
+
+  enemies = enemies.filter(e => {
+    if (e.y > 610) {
+      score++;
+      return false;
+    }
+    return true;
+  });
+
+  for (const e of enemies) {
+    if (e.lane === player.lane &&
+        e.y + 55 > player.y &&
+        e.y < player.y + 60) {
+      running = false;
+      gameOver = true;
+    }
+  }
+
+  scoreText.textContent = "Score: " + score;
+  draw();
+
+  if (running) requestAnimationFrame(loop);
+}
+
+draw();
+</script>
+</body>
+</html>
