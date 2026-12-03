@@ -1,0 +1,11 @@
+{
+  "name": "ALEX CAR RACING",
+  "short_name": "ALEX RACING",
+  "description": "A fun and exciting car racing game. Drive, collect coins and beat your high score!",
+  "start_url": "/alex-ai-game-bot/",
+  "scope": "/alex-ai-game-bot/",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "orientation": "landscape"
+}
